@@ -1,0 +1,863 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Browser Tab Audio Recorder</title>
+<style>
+  * { box-sizing: border-box; }
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Hiragino Kaku Gothic ProN", "Yu Gothic", sans-serif;
+    max-width: 780px;
+    margin: 34px auto;
+    padding: 0 18px 60px;
+    background: #f5f7fa;
+    color: #222;
+    line-height: 1.6;
+  }
+  .card {
+    background: #fff;
+    border: 1px solid #dce1e7;
+    border-radius: 10px;
+    padding: 22px;
+    box-shadow: 0 1px 3px rgba(0,0,0,0.04);
+  }
+  .header-row {
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-start;
+    gap: 12px;
+    margin-bottom: 8px;
+  }
+  h1 { font-size: 1.4rem; margin: 0; }
+  .lang-switch {
+    display: inline-flex;
+    border: 1px solid #ccd2da;
+    border-radius: 6px;
+    overflow: hidden;
+    background: #fff;
+    flex-shrink: 0;
+  }
+  .lang-switch button {
+    background: #fff;
+    color: #444;
+    border: none;
+    border-radius: 0;
+    padding: 6px 12px;
+    font-size: 0.82rem;
+    font-weight: 600;
+    cursor: pointer;
+  }
+  .lang-switch button.active {
+    background: #0060df;
+    color: #fff;
+  }
+  .lang-switch button:hover:not(.active) {
+    background: #f0f3f7;
+  }
+
+  p.desc { margin: 0 0 18px; color: #444; font-size: 0.94rem; }
+
+  .actions {
+    display: flex;
+    gap: 10px;
+    flex-wrap: wrap;
+    align-items: center;
+  }
+  button.btn {
+    background: #0060df;
+    color: #fff;
+    border: none;
+    padding: 9px 16px;
+    border-radius: 6px;
+    cursor: pointer;
+    font-size: 0.9rem;
+    font-weight: 500;
+  }
+  button.btn:hover:not(:disabled) { background: #0250b8; }
+  button.btn.stop { background: #d70022; }
+  button.btn.stop:hover:not(:disabled) { background: #b4001c; }
+  button.btn.secondary {
+    background: #e6e8ec;
+    color: #222;
+    padding: 6px 11px;
+    font-size: 0.82rem;
+  }
+  button.btn.secondary:hover:not(:disabled) { background: #d8dce2; }
+  button.btn.success {
+    background: #058b00;
+    color: #fff;
+    padding: 7px 14px;
+    font-size: 0.86rem;
+    font-weight: 600;
+  }
+  button.btn.success:hover:not(:disabled) { background: #047000; }
+  button.btn:disabled { background: #b5bac2; color: #fff; cursor: not-allowed; }
+
+  .monitor-box {
+    margin-top: 18px;
+    padding: 14px 16px;
+    background: #f8f9fb;
+    border: 1px solid #e3e7ec;
+    border-radius: 8px;
+  }
+  .monitor-top {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 10px;
+    gap: 12px;
+    flex-wrap: wrap;
+  }
+  .timer-label {
+    font-size: 0.85rem;
+    color: #555;
+  }
+  .timer-value {
+    font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    font-size: 1.35rem;
+    font-weight: bold;
+    color: #111;
+  }
+  .meter-wrap {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+  }
+  .meter-label {
+    font-size: 0.84rem;
+    color: #555;
+    min-width: 92px;
+  }
+  .meter-track {
+    flex: 1;
+    height: 14px;
+    background: #e2e6ec;
+    border-radius: 999px;
+    overflow: hidden;
+  }
+  .meter-fill {
+    height: 100%;
+    width: 0%;
+    background: linear-gradient(90deg, #058b00 0%, #c79100 72%, #d70022 100%);
+    transition: width 0.06s linear;
+  }
+  .meter-percent {
+    font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    font-size: 0.84rem;
+    color: #333;
+    min-width: 44px;
+    text-align: right;
+  }
+
+  .status {
+    margin-top: 14px;
+    font-weight: bold;
+    color: #0060df;
+    font-size: 0.92rem;
+  }
+
+  .player-box {
+    margin-top: 16px;
+    padding: 16px;
+    background: #f2f7fd;
+    border: 1px solid #c9dcf5;
+    border-radius: 8px;
+  }
+  .player-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 10px;
+    flex-wrap: wrap;
+    margin-bottom: 8px;
+  }
+  .player-label {
+    font-size: 0.92rem;
+    font-weight: 700;
+    color: #1d3b66;
+  }
+  .player-file {
+    font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    font-size: 0.8rem;
+    color: #4a607a;
+  }
+  audio {
+    width: 100%;
+    height: 40px;
+    margin-top: 2px;
+  }
+
+  .speed-bar {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex-wrap: wrap;
+    margin-top: 12px;
+    padding-top: 10px;
+    border-top: 1px solid #d6e4f7;
+  }
+  .speed-label {
+    font-size: 0.84rem;
+    font-weight: 600;
+    color: #27446e;
+  }
+  .speed-group {
+    display: inline-flex;
+    border: 1px solid #b8cde8;
+    border-radius: 6px;
+    overflow: hidden;
+    background: #fff;
+  }
+  .speed-group button {
+    background: #fff;
+    color: #27446e;
+    border: none;
+    border-right: 1px solid #d6e4f7;
+    padding: 5px 10px;
+    font-size: 0.82rem;
+    font-weight: 600;
+    cursor: pointer;
+  }
+  .speed-group button:last-child { border-right: none; }
+  .speed-group button.active {
+    background: #0060df;
+    color: #fff;
+  }
+  .speed-group button:hover:not(.active) {
+    background: #e8f1fc;
+  }
+
+  .trim-panel {
+    margin-top: 12px;
+    padding-top: 12px;
+    border-top: 1px solid #d6e4f7;
+  }
+  .trim-title {
+    font-size: 0.86rem;
+    font-weight: 700;
+    color: #1d3b66;
+    margin-bottom: 8px;
+  }
+  .trim-controls {
+    display: flex;
+    gap: 10px;
+    align-items: center;
+    flex-wrap: wrap;
+  }
+  .trim-field {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    background: #fff;
+    border: 1px solid #b8cde8;
+    border-radius: 6px;
+    padding: 4px 8px;
+    font-size: 0.83rem;
+  }
+  .trim-field input[type="number"] {
+    width: 76px;
+    border: 1px solid #ccd2da;
+    border-radius: 4px;
+    padding: 3px 6px;
+    font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    font-size: 0.85rem;
+  }
+  .trim-quick {
+    display: flex;
+    gap: 8px;
+    flex-wrap: wrap;
+    margin-top: 8px;
+  }
+  .trim-note {
+    font-size: 0.8rem;
+    color: #4a607a;
+    margin-top: 6px;
+  }
+
+  .hint {
+    font-size: 0.84rem;
+    color: #555;
+    margin-top: 14px;
+    margin-bottom: 0;
+  }
+</style>
+</head>
+<body>
+  <div class="card">
+    <div class="header-row">
+      <h1 id="titleText">Browser Tab Audio Recorder</h1>
+      <div class="lang-switch" role="group" aria-label="Language Switcher">
+        <button type="button" id="langEnBtn" class="active">English</button>
+        <button type="button" id="langJaBtn">日本語</button>
+      </div>
+    </div>
+
+    <p class="desc" id="descText">
+      Select another browser tab playing audio, monitor the live level, and save your recording as a <strong>WAV</strong> file. Everything runs locally in your browser.
+    </p>
+
+    <div class="actions">
+      <button type="button" id="startBtn" class="btn">Select Tab & Start Recording</button>
+      <button type="button" id="stopBtn" class="btn stop" disabled>Stop & Save WAV</button>
+    </div>
+
+    <div class="monitor-box">
+      <div class="monitor-top">
+        <span class="timer-label" id="timerLabel">Recording Time</span>
+        <span class="timer-value" id="timerDisplay">00:00</span>
+      </div>
+      <div class="meter-wrap">
+        <span class="meter-label" id="meterLabel">Audio Level</span>
+        <div class="meter-track">
+          <div class="meter-fill" id="meterFill"></div>
+        </div>
+        <span class="meter-percent" id="meterPercent">0%</span>
+      </div>
+    </div>
+
+    <div class="status" id="statusText">Ready</div>
+
+    <div class="player-box" id="playerBox" style="display:none;">
+      <div class="player-header">
+        <span class="player-label" id="playerLabel">Preview Recording</span>
+        <span class="player-file" id="playerFileName"></span>
+      </div>
+      <audio id="audioPlayer" controls preload="metadata"></audio>
+
+      <div class="speed-bar">
+        <span class="speed-label" id="speedLabel">Playback Speed:</span>
+        <div class="speed-group" id="speedGroup">
+          <button type="button" data-rate="0.75">0.75x</button>
+          <button type="button" data-rate="1" class="active">1.0x</button>
+          <button type="button" data-rate="1.25">1.25x</button>
+          <button type="button" data-rate="1.5">1.5x</button>
+        </div>
+      </div>
+
+      <div class="trim-panel" id="trimPanel">
+        <div class="trim-title" id="trimTitle">Trim & Export WAV (Seconds)</div>
+        <div class="trim-controls">
+          <label class="trim-field">
+            <span id="trimStartLabel">Start (s):</span>
+            <input type="number" id="trimStartInput" min="0" step="0.1" value="0.0">
+          </label>
+          <label class="trim-field">
+            <span id="trimEndLabel">End (s):</span>
+            <input type="number" id="trimEndInput" min="0.1" step="0.1" value="0.0">
+          </label>
+          <button type="button" id="exportTrimBtn" class="btn success">Save Trimmed WAV</button>
+        </div>
+        <div class="trim-quick">
+          <button type="button" id="setStartNowBtn" class="btn secondary">Set Start to Current Position</button>
+          <button type="button" id="setEndNowBtn" class="btn secondary">Set End to Current Position</button>
+          <button type="button" id="resetTrimBtn" class="btn secondary">Reset Full Range</button>
+        </div>
+        <div class="trim-note" id="trimDurationNote"></div>
+      </div>
+    </div>
+
+    <p class="hint" id="hintHtml">
+      * Choose a <strong>Tab</strong> in the share dialog and enable <strong>Share tab audio</strong>.<br>
+      * Audio from the shared tab continues to play normally through your speakers or headphones while recording.
+    </p>
+  </div>
+
+<script>
+  const I18N = {
+    en: {
+      pageTitle: 'Browser Tab Audio Recorder',
+      descHtml: 'Select another browser tab playing audio, monitor the live level, and save your recording as a <strong>WAV</strong> file. Everything runs locally in your browser.',
+      startBtn: 'Select Tab & Start Recording',
+      stopBtn: 'Stop & Save WAV',
+      timerLabel: 'Recording Time',
+      meterLabel: 'Audio Level',
+      playerLabel: 'Preview Recording',
+      speedLabel: 'Playback Speed:',
+      trimTitle: 'Trim & Export WAV (Seconds)',
+      trimStartLabel: 'Start (s):',
+      trimEndLabel: 'End (s):',
+      exportTrimBtn: 'Save Trimmed WAV',
+      setStartNowBtn: 'Set Start to Current Position',
+      setEndNowBtn: 'Set End to Current Position',
+      resetTrimBtn: 'Reset Full Range',
+      trimNote: (start, end, total) => `Selected: ${start.toFixed(1)}s – ${end.toFixed(1)}s (Clip length: ${Math.max(0, end - start).toFixed(1)}s / Total: ${total.toFixed(1)}s)`,
+      trimInvalid: 'Please enter a valid range where End time is greater than Start time.',
+      statusReady: 'Ready',
+      statusUnsupported: 'This browser does not support screen/tab audio capture.',
+      statusNoAudio: 'No audio track detected. Make sure "Share tab audio" is checked and you are using a supported browser.',
+      statusRecording: 'Recording... Click "Stop & Save WAV" or stop sharing when finished.',
+      statusEncoding: 'Encoding WAV file...',
+      statusSavedWav: (filename) => `Saved & ready to preview: ${filename}`,
+      statusSavedTrimmed: (filename) => `Saved trimmed WAV: ${filename}`,
+      statusSavedFallback: (filename) => `WAV encoding was not supported here; saved & ready to preview fallback: ${filename}`,
+      statusError: (msg) => `Could not start recording: ${msg}`,
+      hintHtml: '* Choose a <strong>Tab</strong> in the share dialog and enable <strong>Share tab audio</strong>.<br>* Audio from the shared tab continues to play normally through your speakers or headphones while recording.'
+    },
+    ja: {
+      pageTitle: 'ブラウザタブ音声レコーダー',
+      descHtml: '音声が鳴っている<strong>別のブラウザタブ</strong>を選んで録音し、<strong>WAV</strong> ファイルとして保存します。処理はすべてブラウザ内で完結します。',
+      startBtn: 'タブを選んで録音開始',
+      stopBtn: '録音停止・WAV保存',
+      timerLabel: '録音時間',
+      meterLabel: '音量レベル',
+      playerLabel: '録音プレビュー（再生確認）',
+      speedLabel: '再生速度：',
+      trimTitle: '切り抜き（トリミング）WAV保存（秒数指定）',
+      trimStartLabel: '開始 (秒):',
+      trimEndLabel: '終了 (秒):',
+      exportTrimBtn: '切り抜きWAVを保存',
+      setStartNowBtn: '現在位置を開始にセット',
+      setEndNowBtn: '現在位置を終了にセット',
+      resetTrimBtn: '全体範囲にリセット',
+      trimNote: (start, end, total) => `指定範囲: ${start.toFixed(1)}秒 〜 ${end.toFixed(1)}秒（切り抜き長さ: ${Math.max(0, end - start).toFixed(1)}秒 / 全体: ${total.toFixed(1)}秒）`,
+      trimInvalid: '終了秒数が開始秒数より大きくなるように指定してください。',
+      statusReady: '待機中',
+      statusUnsupported: 'このブラウザは画面・タブ共有録音に対応していません。',
+      statusNoAudio: '音声トラックが取得できませんでした。「タブの音声を共有」にチェックを入れたか、対応ブラウザかご確認ください。',
+      statusRecording: '録音中... 終了するときは「録音停止・WAV保存」または「共有を停止」を押してください。',
+      statusEncoding: 'WAVファイルを生成中...',
+      statusSavedWav: (filename) => `WAVファイルを保存しました（下で再生・切り抜きできます）: ${filename}`,
+      statusSavedTrimmed: (filename) => `切り抜きWAVファイルを保存しました: ${filename}`,
+      statusSavedFallback: (filename) => `WAV変換に対応していない環境のため、代替形式で保存しました: ${filename}`,
+      statusError: (msg) => `録音を開始できませんでした: ${msg}`,
+      hintHtml: '※ 共有ダイアログで「タブ」を選び、<strong>「タブの音声を共有」</strong>をオンにしてください。<br>※ 録音中も、共有したタブの音声は通常通りスピーカー／ヘッドホンから聞こえます。'
+    }
+  };
+
+  let currentLang = localStorage.getItem('tabRecorderLang') || 'en';
+  if (!I18N[currentLang]) currentLang = 'en';
+
+  let mediaRecorder = null;
+  let chunks = [];
+  let sourceStream = null;
+  let audioCtx = null;
+  let analyser = null;
+  let meterRafId = null;
+  let timerIntervalId = null;
+  let recordingStartMs = 0;
+  let lastStatusState = { key: 'statusReady', arg: '' };
+  let currentPlayerUrl = null;
+  let currentPlaybackRate = 1;
+  let decodedAudioBuffer = null;
+
+  const langEnBtn = document.getElementById('langEnBtn');
+  const langJaBtn = document.getElementById('langJaBtn');
+  const startBtn = document.getElementById('startBtn');
+  const stopBtn = document.getElementById('stopBtn');
+  const timerDisplay = document.getElementById('timerDisplay');
+  const meterFill = document.getElementById('meterFill');
+  const meterPercent = document.getElementById('meterPercent');
+  const statusText = document.getElementById('statusText');
+
+  const playerBox = document.getElementById('playerBox');
+  const playerFileName = document.getElementById('playerFileName');
+  const audioPlayer = document.getElementById('audioPlayer');
+  const speedGroup = document.getElementById('speedGroup');
+
+  const trimPanel = document.getElementById('trimPanel');
+  const trimStartInput = document.getElementById('trimStartInput');
+  const trimEndInput = document.getElementById('trimEndInput');
+  const exportTrimBtn = document.getElementById('exportTrimBtn');
+  const setStartNowBtn = document.getElementById('setStartNowBtn');
+  const setEndNowBtn = document.getElementById('setEndNowBtn');
+  const resetTrimBtn = document.getElementById('resetTrimBtn');
+  const trimDurationNote = document.getElementById('trimDurationNote');
+
+  function t() {
+    return I18N[currentLang];
+  }
+
+  function setStatus(key, arg = '') {
+    lastStatusState = { key, arg };
+    const val = t()[key];
+    statusText.textContent = typeof val === 'function' ? val(arg) : val;
+  }
+
+  function updateTrimNote() {
+    if (!decodedAudioBuffer) {
+      trimDurationNote.textContent = '';
+      return;
+    }
+    const total = decodedAudioBuffer.duration;
+    const start = Math.max(0, Math.min(total, parseFloat(trimStartInput.value) || 0));
+    const end = Math.max(0, Math.min(total, parseFloat(trimEndInput.value) || 0));
+    trimDurationNote.textContent = t().trimNote(start, end, total);
+  }
+
+  function clearPlayer() {
+    audioPlayer.pause();
+    audioPlayer.removeAttribute('src');
+    audioPlayer.load();
+    if (currentPlayerUrl) {
+      URL.revokeObjectURL(currentPlayerUrl);
+      currentPlayerUrl = null;
+    }
+    decodedAudioBuffer = null;
+    playerFileName.textContent = '';
+    playerBox.style.display = 'none';
+  }
+
+  function setPlayerBlob(blob, filename, audioBuffer = null) {
+    if (currentPlayerUrl) {
+      URL.revokeObjectURL(currentPlayerUrl);
+    }
+    currentPlayerUrl = URL.createObjectURL(blob);
+    audioPlayer.src = currentPlayerUrl;
+    audioPlayer.playbackRate = currentPlaybackRate;
+    playerFileName.textContent = filename;
+    playerBox.style.display = 'block';
+
+    if (audioBuffer) {
+      decodedAudioBuffer = audioBuffer;
+      const maxSec = Number(audioBuffer.duration.toFixed(1));
+      trimStartInput.min = '0';
+      trimStartInput.max = String(maxSec);
+      trimStartInput.value = '0.0';
+      trimEndInput.min = '0.1';
+      trimEndInput.max = String(maxSec);
+      trimEndInput.value = maxSec.toFixed(1);
+      trimPanel.style.display = 'block';
+      updateTrimNote();
+    } else {
+      decodedAudioBuffer = null;
+      trimPanel.style.display = 'none';
+    }
+  }
+
+  function applyLanguage(lang) {
+    currentLang = lang;
+    localStorage.setItem('tabRecorderLang', lang);
+    document.documentElement.lang = lang;
+    langEnBtn.classList.toggle('active', lang === 'en');
+    langJaBtn.classList.toggle('active', lang === 'ja');
+
+    const dict = t();
+    document.title = dict.pageTitle;
+    document.getElementById('titleText').textContent = dict.pageTitle;
+    document.getElementById('descText').innerHTML = dict.descHtml;
+    startBtn.textContent = dict.startBtn;
+    stopBtn.textContent = dict.stopBtn;
+    document.getElementById('timerLabel').textContent = dict.timerLabel;
+    document.getElementById('meterLabel').textContent = dict.meterLabel;
+    document.getElementById('playerLabel').textContent = dict.playerLabel;
+    document.getElementById('speedLabel').textContent = dict.speedLabel;
+    document.getElementById('trimTitle').textContent = dict.trimTitle;
+    document.getElementById('trimStartLabel').textContent = dict.trimStartLabel;
+    document.getElementById('trimEndLabel').textContent = dict.trimEndLabel;
+    exportTrimBtn.textContent = dict.exportTrimBtn;
+    setStartNowBtn.textContent = dict.setStartNowBtn;
+    setEndNowBtn.textContent = dict.setEndNowBtn;
+    resetTrimBtn.textContent = dict.resetTrimBtn;
+    document.getElementById('hintHtml').innerHTML = dict.hintHtml;
+
+    updateTrimNote();
+    setStatus(lastStatusState.key, lastStatusState.arg);
+  }
+
+  langEnBtn.addEventListener('click', () => applyLanguage('en'));
+  langJaBtn.addEventListener('click', () => applyLanguage('ja'));
+
+  speedGroup.addEventListener('click', (e) => {
+    const btn = e.target.closest('button[data-rate]');
+    if (!btn) return;
+    currentPlaybackRate = parseFloat(btn.dataset.rate) || 1;
+    audioPlayer.playbackRate = currentPlaybackRate;
+    speedGroup.querySelectorAll('button').forEach(b => b.classList.toggle('active', b === btn));
+  });
+
+  trimStartInput.addEventListener('input', updateTrimNote);
+  trimEndInput.addEventListener('input', updateTrimNote);
+
+  setStartNowBtn.addEventListener('click', () => {
+    if (!decodedAudioBuffer) return;
+    const now = Math.min(decodedAudioBuffer.duration, audioPlayer.currentTime || 0);
+    trimStartInput.value = now.toFixed(1);
+    updateTrimNote();
+  });
+
+  setEndNowBtn.addEventListener('click', () => {
+    if (!decodedAudioBuffer) return;
+    const now = Math.min(decodedAudioBuffer.duration, audioPlayer.currentTime || 0);
+    trimEndInput.value = now.toFixed(1);
+    updateTrimNote();
+  });
+
+  resetTrimBtn.addEventListener('click', () => {
+    if (!decodedAudioBuffer) return;
+    trimStartInput.value = '0.0';
+    trimEndInput.value = decodedAudioBuffer.duration.toFixed(1);
+    updateTrimNote();
+  });
+
+  exportTrimBtn.addEventListener('click', () => {
+    if (!decodedAudioBuffer) return;
+    const total = decodedAudioBuffer.duration;
+    const startSec = Math.max(0, Math.min(total, parseFloat(trimStartInput.value) || 0));
+    const endSec = Math.max(0, Math.min(total, parseFloat(trimEndInput.value) || 0));
+
+    if (endSec <= startSec) {
+      alert(t().trimInvalid);
+      return;
+    }
+
+    const sampleRate = decodedAudioBuffer.sampleRate;
+    const startSample = Math.floor(startSec * sampleRate);
+    const endSample = Math.min(decodedAudioBuffer.length, Math.ceil(endSec * sampleRate));
+
+    const trimmedWavBlob = encodeWavFromAudioBuffer(decodedAudioBuffer, startSample, endSample);
+    const trimmedName = `tab_audio_trimmed_${startSec.toFixed(1)}s-${endSec.toFixed(1)}s_${Date.now()}.wav`;
+    triggerDownload(trimmedWavBlob, trimmedName);
+    setStatus('statusSavedTrimmed', trimmedName);
+  });
+
+  function formatDuration(ms) {
+    const totalSec = Math.max(0, Math.floor(ms / 1000));
+    const mins = Math.floor(totalSec / 60);
+    const secs = totalSec % 60;
+    return `${String(mins).padStart(2, '0')}:${String(secs).padStart(2, '0')}`;
+  }
+
+  function startTimer() {
+    recordingStartMs = Date.now();
+    timerDisplay.textContent = '00:00';
+    clearInterval(timerIntervalId);
+    timerIntervalId = setInterval(() => {
+      timerDisplay.textContent = formatDuration(Date.now() - recordingStartMs);
+    }, 250);
+  }
+
+  function stopTimer() {
+    clearInterval(timerIntervalId);
+    timerIntervalId = null;
+  }
+
+  function startMeter(audioOnlyStream) {
+    const AudioContextClass = window.AudioContext || window.webkitAudioContext;
+    if (!AudioContextClass) return;
+
+    audioCtx = new AudioContextClass();
+    const sourceNode = audioCtx.createMediaStreamSource(audioOnlyStream);
+    analyser = audioCtx.createAnalyser();
+    analyser.fftSize = 1024;
+    analyser.smoothingTimeConstant = 0.75;
+    sourceNode.connect(analyser);
+
+    const dataArray = new Uint8Array(analyser.fftSize);
+
+    function tick() {
+      if (!analyser) return;
+      analyser.getByteTimeDomainData(dataArray);
+
+      let sumSquares = 0;
+      for (let i = 0; i < dataArray.length; i++) {
+        const norm = (dataArray[i] - 128) / 128;
+        sumSquares += norm * norm;
+      }
+      const rms = Math.sqrt(sumSquares / dataArray.length);
+      const level = Math.min(100, Math.round(rms * 280));
+
+      meterFill.style.width = `${level}%`;
+      meterPercent.textContent = `${level}%`;
+
+      meterRafId = requestAnimationFrame(tick);
+    }
+
+    meterRafId = requestAnimationFrame(tick);
+  }
+
+  function stopMeter() {
+    if (meterRafId) {
+      cancelAnimationFrame(meterRafId);
+      meterRafId = null;
+    }
+    if (audioCtx) {
+      audioCtx.close().catch(() => {});
+      audioCtx = null;
+    }
+    analyser = null;
+    meterFill.style.width = '0%';
+    meterPercent.textContent = '0%';
+  }
+
+  function cleanupMedia() {
+    stopTimer();
+    stopMeter();
+    if (sourceStream) {
+      sourceStream.getTracks().forEach(track => track.stop());
+      sourceStream = null;
+    }
+    startBtn.disabled = false;
+    stopBtn.disabled = true;
+  }
+
+  function encodeWavFromAudioBuffer(audioBuffer, startSample = 0, endSample = audioBuffer.length) {
+    const numChannels = audioBuffer.numberOfChannels;
+    const sampleRate = audioBuffer.sampleRate;
+    const bitDepth = 16;
+    const bytesPerSample = bitDepth / 8;
+    const clampedStart = Math.max(0, Math.min(audioBuffer.length, startSample));
+    const clampedEnd = Math.max(clampedStart, Math.min(audioBuffer.length, endSample));
+    const numSamples = clampedEnd - clampedStart;
+    const dataByteLength = numSamples * numChannels * bytesPerSample;
+    const buffer = new ArrayBuffer(44 + dataByteLength);
+    const view = new DataView(buffer);
+
+    function writeString(offset, str) {
+      for (let i = 0; i < str.length; i++) {
+        view.setUint8(offset + i, str.charCodeAt(i));
+      }
+    }
+
+    writeString(0, 'RIFF');
+    view.setUint32(4, 36 + dataByteLength, true);
+    writeString(8, 'WAVE');
+
+    writeString(12, 'fmt ');
+    view.setUint32(16, 16, true);
+    view.setUint16(20, 1, true);
+    view.setUint16(22, numChannels, true);
+    view.setUint32(24, sampleRate, true);
+    view.setUint32(28, sampleRate * numChannels * bytesPerSample, true);
+    view.setUint16(32, numChannels * bytesPerSample, true);
+    view.setUint16(34, bitDepth, true);
+
+    writeString(36, 'data');
+    view.setUint32(40, dataByteLength, true);
+
+    const channelData = [];
+    for (let ch = 0; ch < numChannels; ch++) {
+      channelData.push(audioBuffer.getChannelData(ch));
+    }
+
+    let offset = 44;
+    for (let i = clampedStart; i < clampedEnd; i++) {
+      for (let ch = 0; ch < numChannels; ch++) {
+        let sample = channelData[ch][i];
+        sample = Math.max(-1, Math.min(1, sample));
+        const intSample = sample < 0 ? sample * 0x8000 : sample * 0x7FFF;
+        view.setInt16(offset, intSample, true);
+        offset += 2;
+      }
+    }
+
+    return new Blob([buffer], { type: 'audio/wav' });
+  }
+
+  function triggerDownload(blob, filename) {
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = filename;
+    a.click();
+    URL.revokeObjectURL(url);
+  }
+
+  async function saveRecording(webmChunks, mimeType) {
+    const stamp = Date.now();
+    const rawBlob = new Blob(webmChunks, { type: mimeType || 'audio/webm' });
+
+    setStatus('statusEncoding');
+    const DecodeCtx = window.AudioContext || window.webkitAudioContext;
+    if (DecodeCtx) {
+      const decodeCtx = new DecodeCtx();
+      try {
+        const arrayBuf = await rawBlob.arrayBuffer();
+        const audioBuffer = await decodeCtx.decodeAudioData(arrayBuf);
+        const wavBlob = encodeWavFromAudioBuffer(audioBuffer);
+        const wavName = `tab_audio_${stamp}.wav`;
+        triggerDownload(wavBlob, wavName);
+        setPlayerBlob(wavBlob, wavName, audioBuffer);
+        setStatus('statusSavedWav', wavName);
+        await decodeCtx.close().catch(() => {});
+        return;
+      } catch (_) {
+        await decodeCtx.close().catch(() => {});
+      }
+    }
+
+    const fallbackName = `tab_audio_${stamp}.webm`;
+    triggerDownload(rawBlob, fallbackName);
+    setPlayerBlob(rawBlob, fallbackName, null);
+    setStatus('statusSavedFallback', fallbackName);
+  }
+
+  startBtn.addEventListener('click', async () => {
+    if (!navigator.mediaDevices || !navigator.mediaDevices.getDisplayMedia) {
+      setStatus('statusUnsupported');
+      return;
+    }
+
+    clearPlayer();
+
+    try {
+      sourceStream = await navigator.mediaDevices.getDisplayMedia({
+        video: true,
+        audio: true
+      });
+
+      const audioTracks = sourceStream.getAudioTracks();
+      if (audioTracks.length === 0) {
+        setStatus('statusNoAudio');
+        cleanupMedia();
+        return;
+      }
+
+      const audioOnlyStream = new MediaStream(audioTracks);
+      chunks = [];
+
+      const recorderOptions = MediaRecorder.isTypeSupported('audio/webm;codecs=opus')
+        ? { mimeType: 'audio/webm;codecs=opus' }
+        : undefined;
+
+      mediaRecorder = recorderOptions
+        ? new MediaRecorder(audioOnlyStream, recorderOptions)
+        : new MediaRecorder(audioOnlyStream);
+
+      const recordedMime = mediaRecorder.mimeType || 'audio/webm';
+
+      mediaRecorder.ondataavailable = (e) => {
+        if (e.data && e.data.size > 0) {
+          chunks.push(e.data);
+        }
+      };
+
+      mediaRecorder.onstop = async () => {
+        const snapshotChunks = chunks.slice();
+        cleanupMedia();
+        await saveRecording(snapshotChunks, recordedMime);
+      };
+
+      sourceStream.getVideoTracks()[0].addEventListener('ended', () => {
+        if (mediaRecorder && mediaRecorder.state !== 'inactive') {
+          mediaRecorder.stop();
+        } else {
+          cleanupMedia();
+        }
+      });
+
+      mediaRecorder.start(250);
+      startTimer();
+      startMeter(audioOnlyStream);
+
+      startBtn.disabled = true;
+      stopBtn.disabled = false;
+      setStatus('statusRecording');
+    } catch (err) {
+      setStatus('statusError', err && err.message ? err.message : String(err));
+      cleanupMedia();
+    }
+  });
+
+  stopBtn.addEventListener('click', () => {
+    if (mediaRecorder && mediaRecorder.state !== 'inactive') {
+      mediaRecorder.stop();
+    } else {
+      cleanupMedia();
+    }
+  });
+
+  applyLanguage(currentLang);
+</script>
+</body>
+</html>
